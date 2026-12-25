@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -21,7 +21,8 @@ function buildId() {
 /**
  * Stamps the service worker's cache name with the build id, so each deploy
  * replaces the cached shell, icons and fonts on installed phones without a
- * hand-edited version bump.
+ * hand-edited version bump. Also lists the files the worker saves up front:
+ * scripts, styles and the Latin fonts (the only ones Spanish needs).
  */
 function stampServiceWorker(): Plugin {
   let outDir = 'dist'
@@ -37,7 +38,18 @@ function stampServiceWorker(): Plugin {
       if (!source.includes('__BUILD_ID__')) {
         throw new Error('sw.js has no __BUILD_ID__ placeholder to stamp')
       }
-      await writeFile(file, source.replaceAll('__BUILD_ID__', buildId()))
+      if (!source.includes('/* __PRECACHE__ */')) {
+        throw new Error('sw.js has no __PRECACHE__ placeholder to fill')
+      }
+      const precache = (await readdir(path.join(outDir, 'assets')))
+        .filter((name) => /\.(js|css)$|-latin-wght-.*\.woff2$/.test(name))
+        .map((name) => JSON.stringify(`assets/${name}`))
+      await writeFile(
+        file,
+        source
+          .replaceAll('__BUILD_ID__', buildId())
+          .replace('/* __PRECACHE__ */', precache.join(', ')),
+      )
     },
   }
 }

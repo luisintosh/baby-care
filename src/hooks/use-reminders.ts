@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { readCache, writeCache } from '@/lib/data-cache'
 import { toDateInput } from '@/lib/format'
 import { useResume } from '@/hooks/use-resume'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 import type { Caregiver, Reminder } from '@/lib/types'
+
+const CACHE = 'reminders'
 
 function isActive(reminder: Reminder, today = toDateInput(new Date())) {
   return !reminder.completed_at && reminder.starts_on <= today && reminder.ends_on >= today
@@ -13,8 +16,8 @@ export function isUpcoming(reminder: Reminder, today = toDateInput(new Date())) 
 }
 
 export function useReminders() {
-  const [reminders, setReminders] = useState<Reminder[]>([])
-  const [loading, setLoading] = useState(true)
+  const [reminders, setReminders] = useState<Reminder[]>(() => readCache<Reminder[]>(CACHE) ?? [])
+  const [loading, setLoading] = useState(() => readCache(CACHE) === null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -34,7 +37,9 @@ export function useReminders() {
       return
     }
 
-    setReminders((data ?? []) as Reminder[])
+    const rows = (data ?? []) as Reminder[]
+    setReminders(rows)
+    writeCache(CACHE, rows)
     setError(null)
     setLoading(false)
   }, [])

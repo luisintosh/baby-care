@@ -22,10 +22,12 @@ const TITLES: Record<string, string> = {
 
 type AppShellProps = {
   caregiver: Caregiver
+  /** Showing saved data while the first load is still on its way. */
+  refreshing: boolean
   onSignOut: () => void
 }
 
-export function AppShell({ caregiver, onSignOut }: AppShellProps) {
+export function AppShell({ caregiver, refreshing, onSignOut }: AppShellProps) {
   const { pathname } = useLocation()
   const online = useOnline()
   const [confirmOut, setConfirmOut] = useState(false)
@@ -53,6 +55,11 @@ export function AppShell({ caregiver, onSignOut }: AppShellProps) {
           </>
         )}
         <div className="ml-auto flex items-center gap-2">
+          {online && refreshing ? (
+            <span role="status" className="text-sm text-muted-foreground">
+              Actualizando…
+            </span>
+          ) : null}
           {online ? null : (
             <span
               role="status"

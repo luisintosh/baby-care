@@ -136,7 +136,9 @@ export function TrackPage({ caregiver, eventsApi, remindersApi }: TrackPageProps
   }
 
   const failed = Boolean(eventsApi.error)
-  const ready = !eventsApi.loading && !failed
+  // A saved copy may miss the other caregiver's last feed, so the next-feed time
+  // waits for the server.
+  const ready = eventsApi.synced && !failed
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain">

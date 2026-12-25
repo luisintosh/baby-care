@@ -15,10 +15,6 @@ import { TrackPage } from '@/pages/TrackPage'
 export default function App() {
   const session = useSession()
 
-  if (session === undefined) {
-    return <main className="w-full max-w-md flex-1" />
-  }
-
   const caregiver = caregiverFromSession(session)
   if (!session || !caregiver) {
     return (
@@ -41,7 +37,11 @@ function SignedIn({ caregiver }: { caregiver: Caregiver }) {
       <Routes>
         <Route
           element={
-            <AppShell caregiver={caregiver} onSignOut={() => void signOutCaregiver()} />
+            <AppShell
+              caregiver={caregiver}
+              refreshing={eventsApi.refreshing}
+              onSignOut={() => void signOutCaregiver()}
+            />
           }
         >
           <Route

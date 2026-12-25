@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useResume } from '@/hooks/use-resume'
+import { readCache, writeCache } from '@/lib/data-cache'
 import { friendlyError } from '@/lib/errors'
 import { addDays } from '@/lib/format'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 import type { BabyEvent, Caregiver, EventKind } from '@/lib/types'
 
 export const LOOKBACK_DAYS = 14
+const CACHE = 'events'
 
 type NewEvent = {
   kind: EventKind
@@ -20,8 +22,11 @@ function sortEvents(list: BabyEvent[]) {
 }
 
 export function useEvents() {
-  const [events, setEvents] = useState<BabyEvent[]>([])
-  const [loading, setLoading] = useState(true)
+  const [events, setEvents] = useState<BabyEvent[]>(() => readCache<BabyEvent[]>(CACHE) ?? [])
+  /** Nothing to show yet: no saved copy and no answer from the server. */
+  const [loading, setLoading] = useState(() => readCache(CACHE) === null)
+  /** The server has answered since launch, so `events` is not just the saved copy. */
+  const [synced, setSynced] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const tempId = useRef(-1)
 
@@ -54,6 +59,7 @@ export function useEvents() {
         const pending = current.filter((event) => event.pending)
         return sortEvents([...merged.values(), ...pending])
       })
+      setSynced(true)
       setError(null)
     } catch (loadError) {
       setError(friendlyError(loadError, 'No pudimos cargar el registro'))
@@ -86,6 +92,10 @@ export function useEvents() {
   }, [load])
 
   useResume(() => void load())
+
+  useEffect(() => {
+    if (synced) writeCache(CACHE, events.filter((event) => !event.pending))
+  }, [events, synced])
 
   const openSleep = useMemo(
     () => events.find((event) => event.kind === 'sleep' && !event.ended_at && !event.pending) ?? null,
@@ -167,6 +177,8 @@ export function useEvents() {
     events,
     openSleep,
     loading,
+    synced,
+    refreshing: !loading && !synced && !error,
     error,
     reload: load,
     createEvent,
